@@ -1,0 +1,75 @@
+name: Mirror Upstream (Force Except Workflows Ads Index)
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout fork
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: master
+
+      - name: Configure git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+      - name: Save excluded files
+        run: |
+          mkdir -p /tmp/workflows
+
+          if [ -d ".github/workflows" ]; then
+            cp -r .github/workflows /tmp/workflows/
+          fi
+
+          if [ -f "index.html" ]; then
+            cp index.html /tmp/index.html
+          fi
+
+          if [ -f "_includes/ads/kusus.html" ]; then
+            mkdir -p /tmp/ads
+            cp _includes/ads/kusus.html /tmp/ads/kusus.html
+          fi
+
+      - name: Add upstream
+        run: |
+          git remote add upstream https://github.com/nengmaya538/nengmaya538.github.io.git
+          git fetch upstream
+
+      - name: Hard reset to upstream
+        run: |
+          git reset --hard upstream/master
+
+      - name: Restore excluded files
+        run: |
+          rm -rf .github/workflows
+
+          if [ -d "/tmp/workflows/workflows" ]; then
+            mkdir -p .github
+            cp -r /tmp/workflows/workflows .github/
+          fi
+
+          if [ -f "/tmp/index.html" ]; then
+            cp /tmp/index.html index.html
+          fi
+
+          if [ -f "/tmp/ads/kusus.html" ]; then
+            mkdir -p _includes/ads
+            cp /tmp/ads/kusus.html _includes/ads/kusus.html
+          fi
+
+      - name: Force push to fork
+        run: |
+          git add .
+          git commit -m "Force sync except workflows index and khusus ads" || echo "No changes"
+          git push origin master --force
